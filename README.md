@@ -16,9 +16,16 @@ It is `no_std`, has no dependencies and builds on stable Rust 1.64 and later.
 Copies of 1 to 3 elements are cheaper without any call. The [`tinyslice`](https://github.com/OpenServoCore/tinyslice)
 crate does those at the call site, for libraries.
 
-## Linking it
+## Getting started
 
-A firmware depends on the crate and names it once, so that the linker sees it:
+The crate is not on crates.io yet, so the firmware adds it as a git dependency:
+
+```toml
+[dependencies]
+tinymem = { git = "https://github.com/OpenServoCore/tinymem" }
+```
+
+The firmware then names the crate once in its source, so that the linker sees it:
 
 ```rust
 use tinymem as _;
@@ -27,6 +34,12 @@ use tinymem as _;
 The routines replace the general versions in `compiler_builtins`, which the compiler calls for struct moves, array
 fills, slice copies and compares. Each routine sits in its own linker section, so a program links only the routines
 it calls. A library does not depend on `tinymem`, since the choice of routines belongs to the final program.
+
+With no feature every routine is the smallest form. A [feature](#features) selects a faster shape:
+
+```toml
+tinymem = { git = "https://github.com/OpenServoCore/tinymem", features = ["unrolled"] }
+```
 
 ## Features
 
