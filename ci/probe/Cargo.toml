@@ -1,0 +1,32 @@
+# Probe programs for ci/codegen_check.py: which routines a program links.
+# Built for riscv32imc only.
+[package]
+name = "probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+test = false
+bench = false
+
+[dependencies]
+tinymem = { path = "../.." }
+
+[features]
+unrolled = ["tinymem/unrolled"]
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[profile.release-s]
+inherits = "release"
+opt-level = "s"
+
+[workspace]

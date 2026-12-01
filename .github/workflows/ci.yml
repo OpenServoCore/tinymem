@@ -1,0 +1,148 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  stable:
+    name: stable
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable + clippy + rustfmt + bare-metal targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, thumbv7m-none-eabi
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo fmt --check
+        run: |
+          cargo fmt -- --check
+          cargo fmt --manifest-path ci/bare-test/Cargo.toml -- --check
+          cargo fmt --manifest-path ci/probe/Cargo.toml -- --check
+      # The routines differ by target, so clippy runs on the host and on the
+      # bare-metal targets, for every feature combination.
+      - name: cargo clippy
+        run: |
+          for features in "" unrolled-memcpy unrolled-memset unrolled; do
+            cargo clippy --tests ${features:+--features $features} -- -D warnings
+            for target in riscv32imc-unknown-none-elf riscv32i-unknown-none-elf thumbv6m-none-eabi thumbv7m-none-eabi; do
+              cargo clippy --target $target ${features:+--features $features} -- -D warnings
+            done
+          done
+          for target in riscv32imc-unknown-none-elf thumbv7m-none-eabi; do
+            cargo clippy --manifest-path ci/bare-test/Cargo.toml --target $target --features unrolled -- -D warnings
+          done
+          cargo clippy --manifest-path ci/probe/Cargo.toml --target riscv32imc-unknown-none-elf --bins -- -D warnings
+      - name: cargo test
+        run: |
+          cargo test
+          cargo test --features unrolled
+      - name: cargo doc (warnings and missing docs denied)
+        run: cargo doc --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings -W missing_docs
+      - name: cargo package
+        run: |
+          cargo package
+          list=$(cargo package --list)
+          echo "$list"
+          for f in LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md; do
+            echo "$list" | grep -qx "$f" || { echo "the package is missing $f"; exit 1; }
+          done
+
+  # The action makes 1.64 the default toolchain, so plain `cargo` uses it
+  # together with the targets installed here.
+  msrv:
+    name: rust 1.64 (rust-version)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.64
+        uses: dtolnay/rust-toolchain@1.64
+        with:
+          targets: riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi
+      - name: test and build on rust-version
+        run: |
+          cargo --version
+          cargo test
+          for target in riscv32imc-unknown-none-elf riscv32i-unknown-none-elf thumbv6m-none-eabi; do
+            cargo build --target $target
+            cargo build --target $target --features unrolled
+          done
+
+  miri:
+    name: miri
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (nightly + miri)
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo miri test
+        run: cargo miri test
+
+  # Runs every routine on bare metal under qemu: the RISC-V assembly on
+  # rv32imc and on rv32i with the compressed instructions turned off, the Rust
+  # routines on Cortex-M0 and Cortex-M3 code. Release builds use fat LTO.
+  bare-metal:
+    name: qemu ${{ matrix.target }} ${{ matrix.profile }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, thumbv7m-none-eabi]
+        profile: [dev, release, release-s]
+    defaults:
+      run:
+        working-directory: ci/bare-test
+    steps:
+      - uses: actions/checkout@v4
+      # Recent Ubuntu releases ship qemu-system-riscv32 in qemu-system-riscv,
+      # older ones in qemu-system-misc.
+      - name: Install qemu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-arm
+          sudo apt-get install -y qemu-system-riscv || sudo apt-get install -y qemu-system-misc
+      - name: qemu versions
+        run: |
+          qemu-system-riscv32 --version
+          qemu-system-arm --version
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ci/bare-test
+      - name: run the sweep
+        timeout-minutes: 10
+        run: |
+          for features in "" unrolled-memcpy unrolled-memset unrolled; do
+            echo "features: ${features:-none}"
+            timeout 300 cargo run --profile ${{ matrix.profile }} --target ${{ matrix.target }} ${features:+--features $features}
+          done
+
+  codegen:
+    name: linked routines and sizes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable + llvm-tools)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
+          targets: riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, thumbv7m-none-eabi
+      - uses: Swatinem/rust-cache@v2
+      - name: check which routines a program links
+        run: python3 ci/codegen_check.py
+      - name: size of each routine (printed, not checked)
+        run: python3 ci/size_report.py
