@@ -65,8 +65,9 @@ the loop, so this cannot happen yet.
 ## Targets
 
 - 32-bit RISC-V: the routines are written in assembly, use only `x0` to `x15`, and run on RV32E and RV32I, with or
-  without the compressed instructions. Every loop head and jump target is 4-byte aligned. No routine uses a word or
-  halfword access, since some cores trap on a misaligned one.
+  without the compressed instructions. Every loop head and fixed jump target is 4-byte aligned. The computed entry
+  into the run of the unrolled `memset` lands on a 2-byte boundary where a byte store has a 2-byte encoding. No
+  routine uses a word or halfword access, since some cores trap on a misaligned one.
 - Any other bare-metal target: the routines are plain Rust byte loops. They are correct but not tuned, and the
   compiler may unroll them at `opt-level = 3`. On ARM EABI targets the crate also defines the `__aeabi_memcpy`,
   `__aeabi_memmove`, `__aeabi_memset` and `__aeabi_memclr` families, which the compiler calls there instead of
@@ -86,25 +87,24 @@ the pairs come out of different sizes fails with an assembler error.
 
 The numbers below come from one chip, a WCH CH32V006 (RV32EC with WCH's `Xwchc` extension, 48 MHz, flash with 2
 wait states, no instruction cache). Each cell is the cost of the routine's body in clock cycles, the cost of an
-empty call subtracted, the same at every pointer alignment. A call adds 12 cycles.
+empty call subtracted. `memcpy` and `memset` cost the same at every pointer alignment tried. A call adds 12 cycles.
 
-| Bytes | Byte loop | Unrolled |
-| --- | --- | --- |
-| 1 | 15 | 21 |
-| 2 | 27 | 27 |
-| 3 | 39 | 30 |
-| 4 | 51 | 33 |
-| 8 | 99 | 50 |
-| 16 | 195 | 81 |
-| 32 | 387 | 186 |
-| 128 | 1539 | 618 |
+| Bytes | `memcpy`, loop | `memcpy`, unrolled | `memset`, loop | `memset`, unrolled | `memcmp`, equal |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 15 | 21 | 12 | 21 | 15 |
+| 2 | 27 | 27 | 21 | 21 | 30 |
+| 3 | 39 | 30 | 30 | 24 | 45 |
+| 4 | 51 | 33 | 39 | 27 | 60 |
+| 8 | 99 | 50 | 75 | 33 | 120 |
+| 16 | 195 | 81 | 147 | 50 | 240 |
+| 32 | 387 | 183 | 291 | 118 | 480 |
+| 128 | 1539 | 615 | 1155 | 364 | 1920 |
 
-The unrolled column was measured on an earlier build of the same shape. The shipped `memcpy` differs from it in two
-instructions on the path above 16 bytes.
+`memmove` on regions that do not overlap costs 12 cycles more than the byte loop `memcpy` and 18 more than the
+unrolled one. On regions that overlap it runs a byte loop in both builds: from 2 bytes up, 12 cycles a byte plus 12
+when the destination is above the source and plus 15 when it is below.
 
-The unrolled `memset` was not measured. A cycle model of the core puts it at 21, 22, 25, 34 and 50 cycles for 1, 2,
-3, 8 and 16 bytes, against 12, 21, 30, 75 and 147 for the byte loop. The same model is within 2 cycles of the
-measured copies up to 32 bytes and 13 cycles high at 128.
+Every cell had the same cost on each of 1000 calls.
 
 ## Status
 
