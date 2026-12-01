@@ -106,14 +106,6 @@ when the destination is above the source and plus 15 when it is below.
 
 Every cell had the same cost on each of 1000 calls.
 
-## Status
-
-Nothing is published on crates.io yet. The crate can be used as a git dependency.
-
-The CI runs the host tests, Miri, every routine under qemu (rv32imc, rv32i with the compressed instructions turned
-off, Cortex-M0 and Cortex-M3 code, each with fat LTO at `opt-level = 3` and `"s"`), a check of which routines a
-program links, and the oldest supported Rust.
-
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at the
