@@ -1,0 +1,23 @@
+[package]
+name = "tinymem"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.64"
+description = "Small memcpy, memmove, memset, memcmp and bcmp for bare-metal targets."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/OpenServoCore/tinymem"
+readme = "README.md"
+keywords = ["memcpy", "memset", "no_std", "embedded", "riscv"]
+categories = ["embedded", "no-std"]
+publish = false
+include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE-APACHE", "/LICENSE-MIT"]
+
+[features]
+default = []
+unrolled = ["unrolled-memcpy", "unrolled-memset"]
+unrolled-memcpy = []
+unrolled-memset = []
+
+[profile.release-s]
+inherits = "release"
+opt-level = "s"
