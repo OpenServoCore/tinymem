@@ -6,8 +6,8 @@
 // pair, which has offset 0 and so no encoding makes it longer than the others.
 // The .org fails the build if any pair is longer. The slli scales n by 4,
 // and the .fill adds one doubling when S is 8.
-// n = 1..=16 takes one computed jump. n = 0 or n > 16 copies the n mod 16
-// head through the same run as a call, then blocks of 16.
+// n = 1..=16 takes one computed jump. n = 0 returns at once. n > 16 copies
+// the n mod 16 head through the same run as a call, then blocks of 16.
     .option push
     .option norelax
     .pushsection .text.memcpy,"ax",@progbits
