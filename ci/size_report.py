@@ -26,7 +26,8 @@ def tool(name):
     return found[0]
 
 
-def sections(target, features, profile, obj):
+def section_sizes(target, features, profile, obj):
+    """Returns {section: (size, [global functions in it])} for the crate's object."""
     cmd = ["cargo", "rustc", "-q", "-p", "tinymem", "--lib", "--profile", profile, "--target", target]
     if target.endswith(".json"):
         cmd += ["-Zbuild-std=core", "-Zjson-target-spec"]
@@ -43,9 +44,14 @@ def sections(target, features, profile, obj):
         m = re.match(r"^[0-9a-f]+\s+g\s+F\s+(\.text\.\S+)\s+[0-9a-f]+\s+(\S+)$", line)
         if m:
             names.setdefault(m.group(1), []).append(m.group(2))
+    return {sec: (n, sorted(names.get(sec, []))) for sec, n in size.items()}
+
+
+def sections(target, features, profile, obj):
     # Symbols that share one section (an alias, or two routines the compiler
     # merged) are listed together.
-    return {" = ".join(sorted(names.get(sec, [sec[6:]]))): n for sec, n in size.items()}
+    found = section_sizes(target, features, profile, obj)
+    return {" = ".join(names or [sec[6:]]): n for sec, (n, names) in found.items()}
 
 
 def main():
@@ -54,7 +60,9 @@ def main():
         obj = os.path.join(tmp, "tinymem.o")
         for target in targets:
             # The assembly does not change with the opt-level.
-            profiles = PROFILES[:1] if target.startswith("riscv32") or "riscv32" in target else PROFILES
+            name = os.path.basename(target)
+            assembly = name.startswith(("riscv32", "thumbv6m-", "thumbv7m-", "thumbv7em-", "thumbv8m."))
+            profiles = PROFILES[:1] if assembly else PROFILES
             for profile in profiles:
                 rows = {}
                 for label, features in BUILDS:

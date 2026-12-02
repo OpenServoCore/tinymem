@@ -38,7 +38,9 @@ jobs:
           for target in riscv32imc-unknown-none-elf thumbv7m-none-eabi; do
             cargo clippy --manifest-path ci/bare-test/Cargo.toml --target $target --features unrolled -- -D warnings
           done
-          cargo clippy --manifest-path ci/probe/Cargo.toml --target riscv32imc-unknown-none-elf --bins -- -D warnings
+          for target in riscv32imc-unknown-none-elf thumbv6m-none-eabi; do
+            cargo clippy --manifest-path ci/probe/Cargo.toml --target $target --bins -- -D warnings
+          done
       - name: cargo test
         run: |
           cargo test
@@ -52,7 +54,7 @@ jobs:
           cargo package
           list=$(cargo package --list)
           echo "$list"
-          for f in LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md; do
+          for f in LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md build.rs; do
             echo "$list" | grep -qx "$f" || { echo "the package is missing $f"; exit 1; }
           done
 
@@ -90,16 +92,22 @@ jobs:
         run: cargo miri test
 
   # Runs every routine on bare metal under qemu: the RISC-V assembly on
-  # rv32imc and on rv32i with the compressed instructions turned off, the Rust
-  # routines on Cortex-M0 and Cortex-M3 code. Release builds use fat LTO.
+  # rv32imc, on rv32imc with Zcb and on rv32i with the compressed instructions
+  # turned off, the Thumb assembly on a Cortex-M0 and a Cortex-M3. Release
+  # builds use fat LTO.
   bare-metal:
-    name: qemu ${{ matrix.target }} ${{ matrix.profile }}
+    name: qemu ${{ matrix.target }}${{ matrix.ext == 'zcb' && ' with zcb' || '' }} ${{ matrix.profile }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         target: [riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, thumbv7m-none-eabi]
         profile: [dev, release, release-s]
+        ext: [base]
+        include:
+          - { target: riscv32imc-unknown-none-elf, profile: dev, ext: zcb }
+          - { target: riscv32imc-unknown-none-elf, profile: release, ext: zcb }
+          - { target: riscv32imc-unknown-none-elf, profile: release-s, ext: zcb }
     defaults:
       run:
         working-directory: ci/bare-test
@@ -123,6 +131,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ci/bare-test
+      - name: turn on Zcb in the build and in qemu
+        if: matrix.ext == 'zcb'
+        run: |
+          echo 'RUSTFLAGS=-C target-feature=+zcb' >> "$GITHUB_ENV"
+          echo 'CARGO_TARGET_RISCV32IMC_UNKNOWN_NONE_ELF_RUNNER=qemu-system-riscv32 -machine virt -cpu rv32,zcb=true -nographic -bios none -kernel' >> "$GITHUB_ENV"
       - name: run the sweep
         timeout-minutes: 10
         run: |
@@ -144,5 +157,21 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: check which routines a program links
         run: python3 ci/codegen_check.py
-      - name: size of each routine (printed, not checked)
+      - name: check the size of each routine
+        run: python3 ci/size_check.py
+      - name: size of each routine per opt-level (printed, not checked)
         run: python3 ci/size_report.py
+
+  # No built-in target has WCH's Xwchc extension, so this job builds for a
+  # target file, which needs nightly and the source of core.
+  xwchc:
+    name: sizes with xwchc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (nightly + rust-src + llvm-tools)
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src, llvm-tools
+      - name: check the size of each routine
+        run: python3 ci/size_check.py --xwchc

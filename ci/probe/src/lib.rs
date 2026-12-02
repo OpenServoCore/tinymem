@@ -3,11 +3,21 @@
 
 #![no_std]
 
+#[cfg(target_arch = "riscv32")]
 core::arch::global_asm!(
     ".section .text.start, \"ax\"",
     ".globl _start",
     "_start:",
     "j _start",
+);
+
+#[cfg(target_arch = "arm")]
+core::arch::global_asm!(
+    ".section .text.start, \"ax\"",
+    ".globl _start",
+    ".thumb_func",
+    "_start:",
+    "b _start",
 );
 
 #[panic_handler]
