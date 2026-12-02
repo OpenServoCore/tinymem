@@ -1,5 +1,5 @@
 # Probe programs for ci/codegen_check.py: which routines a program links.
-# Built for riscv32imc only.
+# Built for riscv32imc and thumbv6m only.
 [package]
 name = "probe"
 version = "0.0.0"
