@@ -7,7 +7,7 @@ This page describes how the routines are built. A user of tinymem does not need 
 - `src/riscv32/*.s` is the RISC-V assembly, used on `riscv32` targets with no OS.
 - `src/thumb/*.s` is the Thumb assembly, used on Cortex-M targets with no OS.
 - `src/export.rs` exports the routines on every other target with no OS. They call the byte loops in `src/bytes.rs`.
-- `build.rs` sets the `tinymem_thumb` cfg when the target name starts with `thumbv6m-`, `thumbv7m-`, `thumbv7em-` or `thumbv8m.` and the target has no OS. Stable Rust has no cfg that tells a Cortex-M target from other ARM targets.
+- `build.rs` sets the `tinymem_thumb` cfg when the target name starts with `thumbv6m-`, `thumbv7m-`, `thumbv7em-` or `thumbv8m.` and the target has no OS.
 - On targets with an OS the crate defines nothing.
 
 The crate is `#![no_builtins]`, so the compiler does not turn the Rust byte loops back into calls to `memcpy` or `memset`.
@@ -20,9 +20,9 @@ The routines follow the C prototypes.
 
 - `memcpy(dst, src, n)` and `memmove(dst, src, n)` return `dst`.
 - `memset(dst, c, n)` stores the low byte of `c` and returns `dst`.
-- `memcmp(a, b, n)` and `bcmp(a, b, n)` return the difference of the first unequal pair of bytes, taken as unsigned, or 0.
+- `memcmp(a, b, n)` and `bcmp(a, b, n)` return a negative value, zero or a positive value, as C requires. In the current code they are one routine.
 
-On RISC-V the arguments are in `a0`, `a1`, `a2` and the result is in `a0`. The routines use only `a0` to `a5` and `t1`, all of them caller-saved. They are assembled with `.option norelax`.
+On RISC-V the arguments are in `a0`, `a1`, `a2` and the result is in `a0`. The routines use `a0` to `a5` and `t1`. All of them are caller-saved. The unrolled `memcpy` and `memset` also overwrite `ra` when they copy or fill more than 16 bytes. They keep the return address in `t1` and call the run. The routines are assembled with `.option norelax`.
 
 On Cortex-M the arguments are in `r0`, `r1`, `r2` and the result is in `r0`. The routines use `r0` to `r3` and `r12`. `memcmp` also saves and restores `r4`. The ARM EABI entries take their arguments in a different order:
 
@@ -55,7 +55,7 @@ The byte-loop `memcpy` on RISC-V copies upwards. That is safe whenever `dst - sr
 
 The unrolled `memcpy` does not copy in address order. `memmove` gives it only regions that do not overlap, where `dst - src` and `src - dst`, taken unsigned, are both at least `n`. Overlapping regions take a byte loop in the direction that reads each byte before it is overwritten.
 
-On Cortex-M the byte-loop `memmove` has both loops and does not need `memcpy`. The unrolled `memmove` jumps to `__aeabi_memcpy` through an address loaded from a literal, since a Thumb branch to another section reaches only 2 KiB.
+On Cortex-M the byte-loop `memmove` has both loops and does not need `memcpy`. The unrolled `memmove` jumps to `__aeabi_memcpy` through an address loaded from a literal, since a Thumb branch to another section reaches only 2 KiB. The literal holds an absolute address, so the unrolled `memmove` is not position independent.
 
 ## Sections
 
@@ -63,7 +63,8 @@ Each routine is in its own section. The sections are `.text.memcpy`, `.text.memm
 
 ## Tests
 
-- `src/tests.rs` runs on the host and under Miri. It tests the Rust byte loops, and Rust models of the unrolled routines and of `memmove` that follow the assembly step by step.
+- `src/tests.rs` runs on the host and under Miri. It tests the Rust byte loops.
 - `ci/bare-test` runs every routine and every `__aeabi_*` entry on bare metal under qemu, for every length from 0 to 140 and every pair of pointer offsets from 0 to 3, with guard bytes on both sides, plus `memmove` over overlapping regions in both directions.
-- `ci/codegen_check.py` builds the programs in `ci/probe` and checks that a program that calls nothing links no routine, and that a program that needs only `memset` links only `memset`.
-- `ci/size_check.py` checks the size of each routine. See [sizes.md](sizes.md).
+- `ci/fallback_check.py` runs the same sweep over the Rust byte loops. It builds `ci/bare-test` for Cortex-M target files whose names do not select the assembly. Building for a target file needs nightly.
+- `ci/codegen_check.py` builds the programs in `ci/probe`. It checks that a program that calls nothing links no routine, that a program that needs only `memset` links only `memset`, and that the `memset` it links is tinymem's and not the one from `compiler_builtins`.
+- `ci/size_check.py` checks the size of each routine on the RISC-V targets and on the `thumbv6m`, `thumbv7m`, `thumbv7em` and `thumbv8m` targets. See [sizes.md](sizes.md).

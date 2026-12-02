@@ -4,6 +4,8 @@ Sizes are in bytes. "Byte loop" is the build with no features. "Unrolled" is the
 
 `memcmp` and `bcmp` are one routine and are counted once. On Cortex-M a routine's size includes its `__aeabi_*` entries, which share its code.
 
+A program that calls `memmove` can also keep `memcpy`. The README section [What a program pays for](../README.md#what-a-program-pays-for) says when.
+
 ## RV32IMC (`riscv32imc-unknown-none-elf`)
 
 | Routine | Byte loop | Unrolled |
@@ -24,7 +26,7 @@ Sizes are in bytes. "Byte loop" is the build with no features. "Unrolled" is the
 
 ## RV32EC with WCH's Xwchc extension
 
-Xwchc is WCH's compressed-instruction extension, found on chips such as the CH32V003 and CH32V006. It gives byte loads and stores 2-byte encodings, which is why the routines are smallest here. No built-in Rust target has Xwchc. The size check builds for `riscv32emc-unknown-none-elf` with `+xwchc` added to its features, which needs nightly and the `rust-src` component.
+The size check builds for a target file based on `riscv32emc-unknown-none-elf` with `+xwchc` added to its features. This needs nightly and the `rust-src` component. The README section [WCH chips and Xwchc](../README.md#wch-chips-and-xwchc) explains the extension.
 
 | Routine | Byte loop | Unrolled |
 |---|---|---|
@@ -33,9 +35,9 @@ Xwchc is WCH's compressed-instruction extension, found on chips such as the CH32
 | `memset` | 18 | 130 |
 | `memcmp` / `bcmp` | 30 | 30 |
 
-## Cortex-M (`thumbv6m-none-eabi` and `thumbv7m-none-eabi`)
+## Cortex-M
 
-Both targets assemble the same code to the same sizes.
+The size check covers `thumbv6m-none-eabi`, `thumbv7m-none-eabi`, `thumbv7em-none-eabihf`, `thumbv8m.base-none-eabi` and `thumbv8m.main-none-eabi`. All of them assemble the same code to the same sizes.
 
 | Routine | Byte loop | Unrolled |
 |---|---|---|
@@ -43,10 +45,6 @@ Both targets assemble the same code to the same sizes.
 | `memmove`, `__aeabi_memmove`, `__aeabi_memmove4`, `__aeabi_memmove8` | 38 | 56 |
 | `memset`, `__aeabi_memset*`, `__aeabi_memclr*` | 46 | 132 |
 | `memcmp` / `bcmp` | 26 | 26 |
-
-## What a program pays
-
-A program keeps only the routines it calls, but `memmove` branches to `memcpy` for regions that do not overlap. On RISC-V, in both builds, and on Cortex-M in the unrolled build, a program that calls `memmove` pays for `memmove` and `memcpy` together. The Cortex-M byte-loop `memmove` does not need `memcpy`.
 
 ## Compared with `compiler_builtins`
 

@@ -18,11 +18,11 @@ On a bare-metal target, a Rust program gets these routines from `compiler_builti
 
 ## Getting started
 
-tinymem is not on crates.io. Add it as a git dependency:
+Add it to `Cargo.toml`:
 
 ```toml
 [dependencies]
-tinymem = { git = "https://github.com/OpenServoCore/tinymem" }
+tinymem = "0.1"
 ```
 
 Then name it once in the binary crate, for example next to the other `use` lines in `main.rs`:
@@ -47,7 +47,7 @@ An unrolled routine copies or fills up to 16 bytes with one jump into a run of 1
 
 The unrolled routines are several times larger. On RV32IMC `memcpy` grows from 26 to 332 bytes and `memset` from 20 to 202 bytes. On Cortex-M `memcpy` grows from 26 to 180 bytes and `memset` from 46 to 132 bytes.
 
-Measured on a CH32V006, a 16-byte `memcpy` takes 81 cycles unrolled and 195 as a byte loop, and a 16-byte `memset` takes 50 cycles unrolled and 147 as a byte loop. At 2 bytes the two `memcpy` shapes tie, and at 1 byte the unrolled one is 6 cycles slower. Counted from the Cortex-M0 instruction timings, a 16-byte `__aeabi_memcpy` takes 72 cycles unrolled and 133 as a byte loop. [docs/speed.md](docs/speed.md) has the conditions and the rest of the numbers.
+Measured on a CH32V006, a 16-byte `memcpy` takes 81 cycles unrolled and 195 as a byte loop, and a 16-byte `memset` takes 50 cycles unrolled and 147 as a byte loop. At 2 bytes the two `memcpy` shapes tie, and at 1 byte the unrolled one is 6 cycles slower. Counted from the Cortex-M0 instruction timings, a 16-byte `__aeabi_memcpy` takes 72 cycles unrolled and 133 as a byte loop. [docs/speed.md](https://github.com/OpenServoCore/tinymem/blob/main/docs/speed.md) has the conditions and the rest of the numbers.
 
 The features change only the targets that have assembly. Every other target always gets the byte loop.
 
@@ -55,7 +55,7 @@ The features change only the targets that have assembly. Every other target alwa
 
 ### The `use` line is required
 
-tinymem has no items to call. Rust links a dependency only when the crate names it, so without `use tinymem as _;` the program builds without error and silently keeps the routines from `compiler_builtins`. One `use` anywhere in the binary crate is enough. It belongs in the final program, not in a library.
+tinymem has no items to call. Rust links a dependency only when the crate names it, so without `use tinymem as _;` the program builds without error and silently keeps the routines from `compiler_builtins`. One `use` in any crate of the program is enough. The usual place for it is the final program, because the features are chosen there too. To check that tinymem is linked, look at the size of `memcpy` in the built program, for example with `llvm-nm --print-size`.
 
 ### What each target gets
 
@@ -63,18 +63,18 @@ The routines depend on the target.
 
 | Target | Routines |
 |---|---|
-| `riscv32*-unknown-none-elf` | RISC-V assembly. |
+| 32-bit RISC-V targets with no OS, including custom target files | RISC-V assembly. |
 | `thumbv6m-`, `thumbv7m-`, `thumbv7em-` and `thumbv8m.` targets with no OS | Thumb assembly, plus the `__aeabi_memcpy`, `__aeabi_memmove`, `__aeabi_memset` and `__aeabi_memclr` families. |
 | Any other target with no OS | Byte loops written in Rust, with the `__aeabi_*` families on ARM targets. |
 | Targets with an OS | Nothing. The program keeps its C library's routines. |
 
-The Thumb assembly is chosen by the name of the target, since stable Rust has no setting that tells a Cortex-M target from other ARM targets. A custom target whose name does not start with one of those prefixes gets the Rust byte loops. CI builds and tests the `thumbv6m` and `thumbv7m` targets. The `thumbv7em` and `thumbv8m` targets select the same assembly but are not built in CI.
+The Thumb assembly is chosen by the name of the target, since stable Rust has no setting that tells a Cortex-M target from other ARM targets. A custom target whose name does not start with one of those prefixes gets the Rust byte loops. CI builds the `thumbv6m`, `thumbv7m`, `thumbv7em` and `thumbv8m` targets and checks their sizes. It runs the `thumbv6m` and `thumbv7m` targets under qemu.
 
 ### WCH chips and Xwchc
 
-Xwchc is WCH's own compressed-instruction extension, found on chips such as the CH32V003 and CH32V006. It gives byte loads and stores 2-byte encodings, so the routines are smallest with it. All of them together take 104 bytes in the default build. No built-in Rust target turns it on. There are two ways to turn it on:
+Xwchc is WCH's own compressed-instruction extension, found on chips such as the CH32V003 and CH32V006. It gives byte loads and stores 2-byte encodings, so the routines are smallest with it. All of them together take 104 bytes in the default build. No built-in Rust target turns it on. rustup ships no prebuilt `riscv32e*` target, so both ways of turning it on need nightly and `-Zbuild-std=core`:
 
-- A target file (target spec JSON) based on `riscv32emc-unknown-none-elf` with `+xwchc` added to its `features`. This needs nightly and `-Zbuild-std=core`, and gives no warning.
+- A target file (target spec JSON) based on `riscv32emc-unknown-none-elf` with `+xwchc` added to its `features`. This gives no warning.
 - `-C target-feature=+xwchc` in `RUSTFLAGS`. rustc warns that the feature is unknown and that a later release will reject the flag.
 
 Without Xwchc the routines build for `riscv32emc-unknown-none-elf` with the standard compressed encodings, and are larger.
@@ -87,29 +87,20 @@ Every routine loads and stores single bytes. It works at any alignment and never
 
 Each routine is in its own section, so the linker drops every routine the program does not call. On Cortex-M the `__aeabi_*` entries share the section of the routine they belong to. `memmove` passes regions that do not overlap to `memcpy`, so a program that calls `memmove` also keeps `memcpy`. That is true on RISC-V in both builds and on Cortex-M with `unrolled-memcpy`. The Cortex-M byte-loop `memmove` does not need `memcpy`.
 
-### `memcmp` returns the byte difference
+### Minimum Rust version
 
-`memcmp` and `bcmp` are one routine. It returns the difference of the first unequal pair of bytes, taken as unsigned, or 0 when the regions are equal. The C standard promises only the sign. Code that relies on the sign alone works unchanged.
+The minimum supported Rust version is 1.64. A release that raises it also raises the minor version.
 
 ## Further reading
 
-- [docs/sizes.md](docs/sizes.md): the size of every routine on every checked target, in both builds, how the sizes are measured, and the flash taken compared with `compiler_builtins`.
-- [docs/speed.md](docs/speed.md): cycle counts of the byte loop and unrolled routines, measured on a CH32V006 and counted for a Cortex-M0.
-- [docs/internals.md](docs/internals.md): how the assembly works, register use, the `memmove` dispatch, the ARM EABI entries and the Zcb extension.
-- [tinyslice](https://github.com/OpenServoCore/tinyslice): a sibling crate for libraries. It copies 1 to 3 elements at the call site, with no function call. tinymem is linked only by the final program.
+- [docs/sizes.md](https://github.com/OpenServoCore/tinymem/blob/main/docs/sizes.md): the size of every routine on every checked target, in both builds, how the sizes are measured, and the flash taken compared with `compiler_builtins`.
+- [docs/speed.md](https://github.com/OpenServoCore/tinymem/blob/main/docs/speed.md): cycle counts of the byte loop and unrolled routines, measured on a CH32V006 and counted for a Cortex-M0.
+- [docs/internals.md](https://github.com/OpenServoCore/tinymem/blob/main/docs/internals.md): how the assembly works, register use, the `memmove` dispatch, the ARM EABI entries and the Zcb extension.
+- [tinyslice](https://github.com/OpenServoCore/tinyslice): a sibling crate for libraries. It copies 1 to 3 elements at the call site, with no function call. tinymem is normally linked by the final program.
 
 ## Contributing
 
-There is no separate contributing guide. CI runs these checks on every pull request:
-
-- `cargo fmt -- --check`, for the crate and for `ci/bare-test` and `ci/probe`.
-- `cargo clippy -- -D warnings` on the host and on `riscv32imc-unknown-none-elf`, `riscv32i-unknown-none-elf`, `thumbv6m-none-eabi` and `thumbv7m-none-eabi`, with each combination of features.
-- `cargo test` and `cargo test --features unrolled` on stable, and `cargo test` on Rust 1.64.
-- `cargo miri test` on nightly.
-- `cargo doc --no-deps` with `RUSTDOCFLAGS="-D warnings -W missing_docs"`.
-- The bare-metal sweep in `ci/bare-test` under qemu, on `riscv32imc-unknown-none-elf`, `riscv32i-unknown-none-elf`, `thumbv6m-none-eabi` and `thumbv7m-none-eabi` and on RV32IMC with Zcb, for each feature combination and in the `dev`, `release` and `release-s` profiles.
-- `python3 ci/codegen_check.py`, which checks which routines a program links.
-- `python3 ci/size_check.py`, which checks the size of each routine against the table in the script, and `python3 ci/size_check.py --xwchc` on nightly.
+CI runs the formatting check, clippy, the host tests, Miri, the qemu sweep on bare metal and the size checks on every pull request. The [workflow file](https://github.com/OpenServoCore/tinymem/blob/main/.github/workflows/ci.yml) has the details.
 
 To run the sweep locally, install `qemu-system-riscv32` and `qemu-system-arm` and the target, then:
 
@@ -118,8 +109,8 @@ cd ci/bare-test
 cargo run --release --target riscv32imc-unknown-none-elf --features unrolled
 ```
 
-The runners are set in `ci/bare-test/.cargo/config.toml`. The Python scripts need the `llvm-tools` component (`rustup component add llvm-tools`) and are run from the repository root. A change that alters the size of a routine updates the table in `ci/size_check.py` and in [docs/sizes.md](docs/sizes.md).
+The runners are set in `ci/bare-test/.cargo/config.toml`. The Python scripts in `ci/` are run from the repository root. Each one says at the top what it needs. A change that alters the size of a routine updates the table in `ci/size_check.py` and in [docs/sizes.md](https://github.com/OpenServoCore/tinymem/blob/main/docs/sizes.md).
 
 ## License
 
-Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+Licensed under either of [MIT](https://github.com/OpenServoCore/tinymem/blob/main/LICENSE-MIT) or [Apache-2.0](https://github.com/OpenServoCore/tinymem/blob/main/LICENSE-APACHE), at your option.
