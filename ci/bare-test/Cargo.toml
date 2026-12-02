@@ -1,5 +1,6 @@
-# Runs every routine of tinymem on bare-metal targets under qemu. Not part of
-# the main workspace: it only builds for the targets in .cargo/config.toml.
+# Runs every routine of tinymem on bare-metal targets under qemu. It is not
+# part of the main workspace, since it builds only for the targets in
+# .cargo/config.toml.
 [package]
 name = "bare-test"
 version = "0.0.0"

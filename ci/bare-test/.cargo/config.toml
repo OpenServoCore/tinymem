@@ -1,7 +1,7 @@
 [target.riscv32imc-unknown-none-elf]
 runner = "qemu-system-riscv32 -machine virt -nographic -bios none -kernel"
 
-# c=false: a compressed instruction in an RV32I build traps.
+# With c=false a compressed instruction in an RV32I build traps.
 [target.riscv32i-unknown-none-elf]
 runner = "qemu-system-riscv32 -machine virt -cpu rv32,c=false -nographic -bios none -kernel"
 

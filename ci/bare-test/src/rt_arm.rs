@@ -1,4 +1,4 @@
-//! qemu `mps2-an385`: output and exit through semihosting.
+//! qemu `microbit` and `mps2-an385`: output and exit through semihosting.
 
 use core::arch::asm;
 

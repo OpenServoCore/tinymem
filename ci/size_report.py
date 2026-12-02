@@ -3,7 +3,7 @@
 opt-level. A routine's size is the size of its section in the crate's object,
 so an unrolled routine counts its run as well as its entry.
 
-usage: size_report.py [target ...]   (from the repository root; needs the
+usage: size_report.py [target ...]   (from the repository root, needs the
 targets installed and the llvm-tools component)
 """
 import glob

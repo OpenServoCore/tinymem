@@ -21,8 +21,8 @@ impl Buf {
     }
 }
 
-/// The unrolled memcpy as the assembly does it. A jump into the run copies
-/// bytes `count - 1` down to 0. The block loop copies 16 bytes upwards.
+/// Models the unrolled memcpy as the assembly does it. A jump into the run
+/// copies bytes `count - 1` down to 0. The block loop copies 16 bytes upwards.
 unsafe fn unrolled_copy(dst: *mut u8, src: *const u8, n: usize) {
     unsafe fn run(dst: *mut u8, src: *const u8, count: usize) {
         for k in (0..count).rev() {
@@ -47,7 +47,7 @@ unsafe fn unrolled_copy(dst: *mut u8, src: *const u8, n: usize) {
     }
 }
 
-/// The unrolled memset as the assembly does it.
+/// Models the unrolled memset as the assembly does it.
 unsafe fn unrolled_set(dst: *mut u8, byte: u8, n: usize) {
     unsafe fn run(dst: *mut u8, byte: u8, count: usize) {
         for k in (0..count).rev() {
@@ -72,8 +72,8 @@ unsafe fn unrolled_set(dst: *mut u8, byte: u8, n: usize) {
     }
 }
 
-/// The jump target of the unrolled run, `end - n * stride`, lands on the
-/// pair that copies byte `n - 1` for both pair sizes.
+/// Checks that the jump target of the unrolled run, `end - n * stride`, is
+/// at the pair that copies byte `n - 1` for a stride of 2, 4 and 8 bytes.
 #[test]
 fn computed_entry_hits_the_right_pair() {
     for stride in [2usize, 4, 8] {
@@ -161,8 +161,9 @@ fn memmove_models_disjoint() {
     sweep_copy("memmove + unrolled", move_unrolled);
 }
 
-/// The unrolled memcpy copies bytes out of address order, so overlapping
-/// regions break it. This is why memmove keeps it to disjoint regions.
+/// Checks that the unrolled memcpy copies bytes out of address order, so
+/// overlapping regions break it. This is why memmove keeps it to disjoint
+/// regions.
 #[test]
 fn unrolled_copy_is_not_a_forward_copy() {
     let mut buf = [1u8, 2, 3, 4, 5];
@@ -186,7 +187,7 @@ fn unrolled_set_model() {
     sweep_set("unrolled_set", unrolled_set);
 }
 
-/// memmove next to the byte-loop memcpy, as the assembly does it.
+/// Models memmove next to the byte-loop memcpy, as the assembly does it.
 unsafe fn move_loop(dst: *mut u8, src: *const u8, n: usize) {
     if (dst as usize).wrapping_sub(src as usize) >= n {
         unsafe { bytes::copy_forward(dst, src, n) }
@@ -195,8 +196,8 @@ unsafe fn move_loop(dst: *mut u8, src: *const u8, n: usize) {
     }
 }
 
-/// memmove next to the unrolled memcpy, as the assembly does it: the
-/// unrolled copy only for regions that do not overlap.
+/// Models memmove next to the unrolled memcpy, as the assembly does it. It
+/// uses the unrolled copy only for regions that do not overlap.
 unsafe fn move_unrolled(dst: *mut u8, src: *const u8, n: usize) {
     let ahead = (dst as usize).wrapping_sub(src as usize);
     if ahead < n {

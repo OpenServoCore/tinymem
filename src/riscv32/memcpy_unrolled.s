@@ -1,9 +1,9 @@
 // memcpy, unrolled. a0 dst, a1 src, a2 n. Returns dst in a0.
 //
 // Pair j of the run copies byte 15 - j, so a jump to .Lmemcpy_end - n * S
-// copies bytes n - 1 down to 0. S is the size of one lbu / sb pair: 4 where
-// both have 2-byte encodings, 8 otherwise. S is read off the last pair,
-// which has offset 0 and so no encoding makes it longer than the others.
+// copies bytes n - 1 down to 0. S is the size of one lbu / sb pair. It is 4
+// where both have 2-byte encodings and 8 otherwise. S is read off the last
+// pair, which has offset 0 and so no encoding makes it longer than the others.
 // The .org fails the build if any pair is longer. The slli scales n by 4,
 // and the .fill adds one doubling when S is 8.
 // n = 1..=16 takes one computed jump. n = 0 or n > 16 copies the n mod 16

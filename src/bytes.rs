@@ -1,4 +1,4 @@
-//! The byte loops behind the exported routines on targets without assembly.
+//! The byte loops that the exported routines use on targets without assembly.
 
 pub(crate) unsafe fn copy_forward(dst: *mut u8, src: *const u8, n: usize) {
     let mut i = 0;

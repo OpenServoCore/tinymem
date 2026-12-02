@@ -308,7 +308,7 @@ mod aeabi {
         ];
         for (name, step, f) in clears {
             let f = black_box(f);
-            // A clear is a set to zero: the sweep asks for each fill byte and
+            // A clear is a set to zero. The sweep asks for each fill byte, and
             // only the zero ones apply.
             let c = sweep_set_with(name, step, &|d, c, n| {
                 if c == 0 {

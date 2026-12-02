@@ -1,7 +1,7 @@
 // memset, unrolled. a0 dst, a1 byte, a2 n. Returns dst in a0.
 //
 // The shape of the unrolled memcpy with one sb per byte. S is the size of
-// one sb: 2 where it has a 2-byte encoding, 4 otherwise.
+// one sb. It is 2 where sb has a 2-byte encoding and 4 otherwise.
     .option push
     .option norelax
     .pushsection .text.memset,"ax",@progbits

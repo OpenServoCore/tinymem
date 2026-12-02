@@ -54,7 +54,7 @@ jobs:
           cargo package
           list=$(cargo package --list)
           echo "$list"
-          for f in LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md build.rs; do
+          for f in LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md build.rs docs/sizes.md docs/speed.md docs/internals.md; do
             echo "$list" | grep -qx "$f" || { echo "the package is missing $f"; exit 1; }
           done
 
