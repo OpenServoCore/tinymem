@@ -6,13 +6,13 @@ ci/probe for riscv32imc-unknown-none-elf and thumbv6m-none-eabi with fat LTO
 at opt-level 3 (`release`) and "s" (`release-s`). Fails if:
 
 - tinymem defines a mem routine on the host, or misses one on a bare-metal
-  target;
-- tinymem does not build for 32-bit RISC-V with Zcb turned on;
-- a program that calls no mem routine links one;
+  target
+- tinymem does not build for 32-bit RISC-V with Zcb turned on
+- a program that calls no mem routine links one
 - a program that only needs memset links another routine or the unrolled run
-  of memcpy.
+  of memcpy
 
-usage: codegen_check.py   (from the repository root; needs cargo and the
+usage: codegen_check.py   (from the repository root, needs cargo and the
 llvm-tools component)
 """
 import glob

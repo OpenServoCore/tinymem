@@ -1,5 +1,5 @@
-//! Shared start code for the probe programs. Nothing here runs: the probes
-//! are only linked and disassembled.
+//! Shared start code for the probe programs. Nothing here runs, since the
+//! probes are only linked and disassembled.
 
 #![no_std]
 

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Checks the size of each tinymem routine against the sizes in the README.
+"""Checks the size of each tinymem routine against the sizes in docs/sizes.md.
 
 A routine's size is the size of its section in the crate's object. The sizes
 are those of the assembly, so they do not change with the opt-level.
 
-usage: size_check.py           (from the repository root; needs the targets
+usage: size_check.py           (from the repository root, needs the targets
                                installed and the llvm-tools component)
        size_check.py --xwchc   (needs a nightly toolchain with rust-src)
 
 --xwchc checks RV32EC with WCH's Xwchc extension. No built-in target has that
-extension, so the check writes a target file: the built-in
+extension, so the check writes a target file. That file is the built-in
 riscv32emc-unknown-none-elf with `+xwchc` added to its features.
 """
 import json
