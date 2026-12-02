@@ -9,7 +9,7 @@ repository = "https://github.com/OpenServoCore/tinymem"
 readme = "README.md"
 keywords = ["memcpy", "memset", "no_std", "embedded", "riscv"]
 categories = ["embedded", "no-std"]
-publish = false
+links = "tinymem"
 include = ["/src", "/build.rs", "/docs", "/README.md", "/CHANGELOG.md", "/LICENSE-APACHE", "/LICENSE-MIT"]
 
 [features]
