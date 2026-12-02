@@ -10,7 +10,7 @@ readme = "README.md"
 keywords = ["memcpy", "memset", "no_std", "embedded", "riscv"]
 categories = ["embedded", "no-std"]
 publish = false
-include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE-APACHE", "/LICENSE-MIT"]
+include = ["/src", "/build.rs", "/README.md", "/CHANGELOG.md", "/LICENSE-APACHE", "/LICENSE-MIT"]
 
 [features]
 default = []
