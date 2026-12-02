@@ -1,5 +1,5 @@
 //! Needs memset and nothing else.
-// The probes are only linked and disassembled, never called.
+// The probes are only linked, never called.
 #![allow(clippy::missing_safety_doc)]
 #![no_std]
 #![no_main]

@@ -9,8 +9,11 @@ at opt-level 3 (`release`) and "s" (`release-s`). Fails if:
   target
 - tinymem does not build for 32-bit RISC-V with Zcb turned on
 - a program that calls no mem routine links one
-- a program that only needs memset links another routine or the unrolled run
-  of memcpy
+- a program that only needs memset links another routine, or a memset whose
+  size differs from that of the memset in tinymem's object for the same target
+  and features. Such a memset is not tinymem's. The memset in compiler_builtins
+  is weak and would otherwise pass for tinymem's. On ARM the same holds for
+  the `__aeabi_memset` and `__aeabi_memclr` entries.
 
 usage: codegen_check.py   (from the repository root, needs cargo and the
 llvm-tools component)
@@ -47,7 +50,7 @@ def tool(name):
     return found[0]
 
 
-OBJDUMP, NM = tool("llvm-objdump"), tool("llvm-nm")
+NM = tool("llvm-nm")
 
 
 def build(target, profile, binary, features):
@@ -64,20 +67,12 @@ def symbols(elf):
     return {line.split()[-1] for line in out.splitlines() if line.split()}
 
 
-def functions(elf):
-    """Returns {name: [(mnemonic, operands)]} from the disassembly."""
-    out = subprocess.run([OBJDUMP, "-d", "--no-show-raw-insn", "--no-print-imm-hex", elf],
-                         capture_output=True, text=True, check=True).stdout
-    funcs, cur = {}, None
-    for line in out.splitlines():
-        m = re.match(r"^[0-9a-f]+ <(.+)>:$", line)
-        if m:
-            cur = funcs.setdefault(m.group(1), [])
-            continue
-        m = re.match(r"^\s*[0-9a-f]+:\s+(\S+)\s*(.*)$", line)
-        if m and cur is not None:
-            cur.append((m.group(1), m.group(2)))
-    return funcs
+def sized(path, extern_only=False):
+    """Returns {name: size in bytes} of the defined symbols, None where a symbol has no size."""
+    cmd = [NM, "--defined-only", "--print-size"] + (["--extern-only"] if extern_only else []) + [path]
+    out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    rows = [f for f in map(str.split, out.splitlines()) if len(f) >= 3]
+    return {f[-1]: int(f[1], 16) if len(f) == 4 else None for f in rows}
 
 
 def fail(msg):
@@ -104,26 +99,26 @@ def check_sections(target, profile, features):
     others = sorted((every - wanted) & syms)
     if others:
         fail(f"{where}: memset_only links {others}")
-    first_pair = ("ldrb", "r3, [r1, #15]") if arm else ("lbu", "a4, 15(a1)")
-    run = [ops for body in functions(elf).values() for mn, ops in body if (mn, ops) == first_pair]
-    if run:
-        fail(f"{where}: memset_only holds memcpy's unrolled run")
-    print(f"{where}: memset_only links {sorted(every & syms)}")
+    own = defined(target, features=features)
+    linked = sized(elf)
+    for name in sorted(wanted & set(linked)):
+        if linked[name] is None or linked[name] != own.get(name):
+            fail(f"{where}: memset_only links a {name} of {linked[name]} bytes, tinymem's has {own.get(name)}")
+    print(f"{where}: memset_only links {sorted(every & syms)}, memset {linked.get('memset')} bytes")
 
 
-def defined(target, rustflags=None):
-    """Returns the global symbols of tinymem's object, built for `target`."""
+def defined(target, rustflags=None, features="unrolled"):
+    """Returns {name: size} of the global symbols of tinymem's object, built for `target`."""
     env = dict(os.environ, CARGO_TARGET_DIR=TARGET_DIR)
     if rustflags:
         env["RUSTFLAGS"] = rustflags
+    cmd = ["cargo", "rustc", "-q", "-p", "tinymem", "--lib", "--release", "--target", target]
+    if features:
+        cmd += ["--features", features]
     with tempfile.TemporaryDirectory() as tmp:
         obj = os.path.join(tmp, "tinymem.o")
-        subprocess.run(["cargo", "rustc", "-q", "-p", "tinymem", "--lib", "--release", "--target", target,
-                        "--features", "unrolled", "--", "-C", "codegen-units=1", f"--emit=obj={obj}"],
-                       check=True, cwd=ROOT, env=env)
-        out = subprocess.run([NM, "--defined-only", "--extern-only", obj], capture_output=True, text=True,
-                             check=True).stdout
-    return {line.split()[-1] for line in out.splitlines() if line.split()}
+        subprocess.run(cmd + ["--", "-C", "codegen-units=1", f"--emit=obj={obj}"], check=True, cwd=ROOT, env=env)
+        return sized(obj, extern_only=True)
 
 
 def check_symbols():
@@ -131,7 +126,7 @@ def check_symbols():
     host = re.search(r"^host: (\S+)", host, re.M).group(1)
     aeabi = set().union(*AEABI.values())
     for target in (host, RISCV, "riscv32i-unknown-none-elf", THUMB, "thumbv7m-none-eabi"):
-        syms = defined(target)
+        syms = set(defined(target))
         if target == host:
             # Some hosts put an underscore in front of every C symbol.
             syms, want = {name.lstrip("_") for name in syms}, set()
@@ -143,7 +138,7 @@ def check_symbols():
         print(f"tinymem on {target}: defines {sorted(have) or 'nothing'}")
     # Zcb gives a 2-byte encoding to only some of the loads and stores of the
     # unrolled run, which then has to be assembled without it.
-    have = MEM & defined(RISCV, "-C target-feature=+zcb")
+    have = MEM & set(defined(RISCV, "-C target-feature=+zcb"))
     if have != MEM:
         fail(f"tinymem on {RISCV} with Zcb defines {sorted(have)}, want {sorted(MEM)}")
     print(f"tinymem on {RISCV} with Zcb: defines {sorted(have)}")

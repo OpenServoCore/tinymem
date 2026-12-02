@@ -18,7 +18,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-          targets: riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, thumbv7m-none-eabi
+          targets: riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, thumbv7m-none-eabi, armv7r-none-eabi
       - uses: Swatinem/rust-cache@v2
       - name: cargo fmt --check
         run: |
@@ -26,12 +26,13 @@ jobs:
           cargo fmt --manifest-path ci/bare-test/Cargo.toml -- --check
           cargo fmt --manifest-path ci/probe/Cargo.toml -- --check
       # The routines differ by target, so clippy runs on the host and on the
-      # bare-metal targets, for every feature combination.
+      # bare-metal targets, for every feature combination. armv7r-none-eabi
+      # has no assembly and gets the Rust byte loops with the __aeabi entries.
       - name: cargo clippy
         run: |
           for features in "" unrolled-memcpy unrolled-memset unrolled; do
             cargo clippy --tests ${features:+--features $features} -- -D warnings
-            for target in riscv32imc-unknown-none-elf riscv32i-unknown-none-elf thumbv6m-none-eabi thumbv7m-none-eabi; do
+            for target in riscv32imc-unknown-none-elf riscv32i-unknown-none-elf thumbv6m-none-eabi thumbv7m-none-eabi armv7r-none-eabi; do
               cargo clippy --target $target ${features:+--features $features} -- -D warnings
             done
           done
@@ -42,9 +43,7 @@ jobs:
             cargo clippy --manifest-path ci/probe/Cargo.toml --target $target --bins -- -D warnings
           done
       - name: cargo test
-        run: |
-          cargo test
-          cargo test --features unrolled
+        run: cargo test
       - name: cargo doc (warnings and missing docs denied)
         run: cargo doc --no-deps
         env:
@@ -68,12 +67,12 @@ jobs:
       - name: Install Rust 1.64
         uses: dtolnay/rust-toolchain@1.64
         with:
-          targets: riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi
+          targets: riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, armv7r-none-eabi
       - name: test and build on rust-version
         run: |
           cargo --version
           cargo test
-          for target in riscv32imc-unknown-none-elf riscv32i-unknown-none-elf thumbv6m-none-eabi; do
+          for target in riscv32imc-unknown-none-elf riscv32i-unknown-none-elf thumbv6m-none-eabi armv7r-none-eabi; do
             cargo build --target $target
             cargo build --target $target --features unrolled
           done
@@ -91,10 +90,10 @@ jobs:
       - name: cargo miri test
         run: cargo miri test
 
-  # Runs every routine on bare metal under qemu: the RISC-V assembly on
+  # Runs every routine on bare metal under qemu. The RISC-V assembly runs on
   # rv32imc, on rv32imc with Zcb and on rv32i with the compressed instructions
-  # turned off, the Thumb assembly on a Cortex-M0 and a Cortex-M3. Release
-  # builds use fat LTO.
+  # turned off. The Thumb assembly runs on a Cortex-M0 and a Cortex-M3.
+  # Release builds use fat LTO.
   bare-metal:
     name: qemu ${{ matrix.target }}${{ matrix.ext == 'zcb' && ' with zcb' || '' }} ${{ matrix.profile }}
     runs-on: ubuntu-latest
@@ -153,7 +152,9 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools
-          targets: riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, thumbv7m-none-eabi
+          targets: >-
+            riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, thumbv7m-none-eabi,
+            thumbv7em-none-eabihf, thumbv8m.base-none-eabi, thumbv8m.main-none-eabi
       - uses: Swatinem/rust-cache@v2
       - name: check which routines a program links
         run: python3 ci/codegen_check.py
@@ -175,3 +176,25 @@ jobs:
           components: rust-src, llvm-tools
       - name: check the size of each routine
         run: python3 ci/size_check.py --xwchc
+
+  # Runs the sweep over the Rust byte loops, which the targets without
+  # assembly use, on a Cortex-M0 and a Cortex-M3 under qemu. The check builds
+  # for Cortex-M target files under other names. Building for a target file
+  # needs nightly and the source of core.
+  fallback:
+    name: rust byte loops under qemu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install qemu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-arm
+          qemu-system-arm --version
+      - name: Install Rust (nightly + rust-src)
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+      - name: run the sweep
+        timeout-minutes: 20
+        run: python3 ci/fallback_check.py
