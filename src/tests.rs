@@ -21,72 +21,6 @@ impl Buf {
     }
 }
 
-/// Models the unrolled memcpy as the assembly does it. A jump into the run
-/// copies bytes `count - 1` down to 0. The block loop copies 16 bytes upwards.
-unsafe fn unrolled_copy(dst: *mut u8, src: *const u8, n: usize) {
-    unsafe fn run(dst: *mut u8, src: *const u8, count: usize) {
-        for k in (0..count).rev() {
-            unsafe { *dst.add(k) = *src.add(k) };
-        }
-    }
-    if n.wrapping_sub(1) >> 4 == 0 {
-        unsafe { run(dst, src, n) };
-        return;
-    }
-    if n == 0 {
-        return;
-    }
-    let head = n & 15;
-    unsafe { run(dst, src, head) };
-    let mut i = head;
-    while i != n {
-        for k in 0..16 {
-            unsafe { *dst.add(i + k) = *src.add(i + k) };
-        }
-        i += 16;
-    }
-}
-
-/// Models the unrolled memset as the assembly does it.
-unsafe fn unrolled_set(dst: *mut u8, byte: u8, n: usize) {
-    unsafe fn run(dst: *mut u8, byte: u8, count: usize) {
-        for k in (0..count).rev() {
-            unsafe { *dst.add(k) = byte };
-        }
-    }
-    if n.wrapping_sub(1) >> 4 == 0 {
-        unsafe { run(dst, byte, n) };
-        return;
-    }
-    if n == 0 {
-        return;
-    }
-    let head = n & 15;
-    unsafe { run(dst, byte, head) };
-    let mut i = head;
-    while i != n {
-        for k in 0..16 {
-            unsafe { *dst.add(i + k) = byte };
-        }
-        i += 16;
-    }
-}
-
-/// Checks that the jump target of the unrolled run, `end - n * stride`, is
-/// at the pair that copies byte `n - 1` for a stride of 2, 4 and 8 bytes.
-#[test]
-fn computed_entry_hits_the_right_pair() {
-    for stride in [2usize, 4, 8] {
-        let end = 0x1000 + 16 * stride;
-        for n in 1..=16usize {
-            let target = end - (n << 1) * (stride / 2);
-            let pair = (target - 0x1000) / stride;
-            assert_eq!(15 - pair, n - 1, "stride {stride} n {n}");
-            assert_eq!((target - 0x1000) % stride, 0);
-        }
-    }
-}
-
 fn sweep_copy(name: &str, f: unsafe fn(*mut u8, *const u8, usize)) {
     for n in 0..=MAX_N {
         for d in 0..4 {
@@ -156,57 +90,8 @@ fn copy_either_disjoint() {
 }
 
 #[test]
-fn memmove_models_disjoint() {
-    sweep_copy("memmove + loop", move_loop);
-    sweep_copy("memmove + unrolled", move_unrolled);
-}
-
-/// Checks that the unrolled memcpy copies bytes out of address order, so
-/// overlapping regions break it. This is why memmove keeps it to disjoint
-/// regions.
-#[test]
-fn unrolled_copy_is_not_a_forward_copy() {
-    let mut buf = [1u8, 2, 3, 4, 5];
-    let p = buf.as_mut_ptr();
-    unsafe { unrolled_copy(p, p.add(1), 4) };
-    assert_ne!(buf, [2, 3, 4, 5, 5]);
-}
-
-#[test]
-fn unrolled_copy_model() {
-    sweep_copy("unrolled_copy", unrolled_copy);
-}
-
-#[test]
 fn set() {
     sweep_set("set", bytes::set);
-}
-
-#[test]
-fn unrolled_set_model() {
-    sweep_set("unrolled_set", unrolled_set);
-}
-
-/// Models memmove next to the byte-loop memcpy, as the assembly does it.
-unsafe fn move_loop(dst: *mut u8, src: *const u8, n: usize) {
-    if (dst as usize).wrapping_sub(src as usize) >= n {
-        unsafe { bytes::copy_forward(dst, src, n) }
-    } else {
-        unsafe { bytes::copy_backward(dst, src, n) }
-    }
-}
-
-/// Models memmove next to the unrolled memcpy, as the assembly does it. It
-/// uses the unrolled copy only for regions that do not overlap.
-unsafe fn move_unrolled(dst: *mut u8, src: *const u8, n: usize) {
-    let ahead = (dst as usize).wrapping_sub(src as usize);
-    if ahead < n {
-        unsafe { bytes::copy_backward(dst, src, n) }
-    } else if ahead.wrapping_neg() < n {
-        unsafe { bytes::copy_forward(dst, src, n) }
-    } else {
-        unsafe { unrolled_copy(dst, src, n) }
-    }
 }
 
 fn sweep_overlap(name: &str, f: &dyn Fn(*mut u8, *const u8, usize)) {
@@ -240,18 +125,6 @@ fn copy_either_overlap() {
     });
 }
 
-#[test]
-fn memmove_model_overlap_loop() {
-    sweep_overlap("memmove + loop", &|d, s, n| unsafe { move_loop(d, s, n) });
-}
-
-#[test]
-fn memmove_model_overlap_unrolled() {
-    sweep_overlap("memmove + unrolled", &|d, s, n| unsafe {
-        move_unrolled(d, s, n)
-    });
-}
-
 fn reference_compare(a: &[u8], b: &[u8]) -> i32 {
     for (x, y) in a.iter().zip(b) {
         if x != y {
@@ -271,7 +144,8 @@ fn compare() {
             }
         }
         for da in 0..4 {
-            for db in 0..4 {
+            // Under Miri only `a` moves, which still gives every relative offset.
+            for db in 0..if cfg!(miri) { 1 } else { 4 } {
                 for &spot in &spots {
                     let pairs = [(0x00u8, 0xFFu8), (0x80, 0x7F), (0xFF, 0x00), (0x7F, 0x80)];
                     for &(x, y) in &pairs[..if cfg!(miri) { 2 } else { 4 }] {

@@ -136,20 +136,25 @@ fn sweep_overlap() -> usize {
     cases
 }
 
+/// The fill values for memset. Only the low byte of each is stored, so 0x100
+/// fills with zero and 0x15A with 0x5A.
+const FILLS: [c_int; 5] = [0x00, 0xA5, 0x100, 0x15A, -1];
+
 fn sweep_set() -> usize {
     let f = black_box(memset as unsafe extern "C" fn(*mut c_void, c_int, usize) -> *mut c_void);
-    sweep_set_with("memset", 1, &|d, c, n| unsafe { f(d, c, n) })
+    sweep_set_with("memset", 1, &FILLS, &|d, c, n| unsafe { f(d, c, n) })
 }
 
 fn sweep_set_with(
     name: &str,
     step: usize,
+    fills: &[c_int],
     f: &dyn Fn(*mut c_void, c_int, usize) -> *mut c_void,
 ) -> usize {
     let mut cases = 0;
     for n in 0..=MAX_N {
         for d in (0..4).step_by(step) {
-            for c in [0x00, 0xA5, 0x1FF, -1] {
+            for &c in fills {
                 let mut dst = pattern(0x11);
                 let before = dst;
                 let at = GUARD + d;
@@ -169,7 +174,10 @@ fn sweep_set_with(
     cases
 }
 
-fn sweep_compare(name: &str, f: Compare, exact: bool) -> usize {
+/// When the regions differ, the result has to be nonzero. With `ordered` it
+/// also has to have the sign of `x - y` for the first unequal pair of bytes,
+/// as for memcmp. Without it, nonzero is enough, as for bcmp.
+fn sweep_compare(name: &str, f: Compare, ordered: bool) -> usize {
     let f = black_box(f);
     let mut cases = 0;
     for n in 0..=MAX_N {
@@ -205,7 +213,7 @@ fn sweep_compare(name: &str, f: Compare, exact: bool) -> usize {
                         };
                         let ok = match spot {
                             None => r == 0,
-                            Some(_) if exact => {
+                            Some(_) if ordered => {
                                 r.signum() == (i32::from(x) - i32::from(y)).signum()
                             }
                             Some(_) => r != 0,
@@ -250,7 +258,7 @@ mod aeabi {
     use core::fmt::Write;
     use core::hint::black_box;
 
-    use crate::{sweep_copy_with, sweep_set_with, Out};
+    use crate::{sweep_copy_with, sweep_set_with, Out, FILLS};
 
     type Copy = unsafe extern "C" fn(*mut c_void, *const c_void, usize);
     type Set = unsafe extern "C" fn(*mut c_void, usize, i32);
@@ -295,7 +303,7 @@ mod aeabi {
         ];
         for (name, step, f) in sets {
             let f = black_box(f);
-            let c = sweep_set_with(name, step, &|d, c, n| {
+            let c = sweep_set_with(name, step, &FILLS, &|d, c, n| {
                 unsafe { f(d, n, c) };
                 d
             });
@@ -308,14 +316,8 @@ mod aeabi {
         ];
         for (name, step, f) in clears {
             let f = black_box(f);
-            // A clear is a set to zero. The sweep asks for each fill byte, and
-            // only the zero ones apply.
-            let c = sweep_set_with(name, step, &|d, c, n| {
-                if c == 0 {
-                    unsafe { f(d, n) };
-                } else {
-                    unsafe { super::memset(d, c, n) };
-                }
+            let c = sweep_set_with(name, step, &[0], &|d, _, n| {
+                unsafe { f(d, n) };
                 d
             });
             let _ = writeln!(Out, "{name} ok, {c} cases");

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the size of each tinymem routine against the sizes in docs/sizes.md.
+"""Checks the size of each tinymem routine against the table in this script.
 
 A routine's size is the size of its section in the crate's object. The sizes
 are those of the assembly, so they do not change with the opt-level.
@@ -44,6 +44,9 @@ EXPECTED = {
     "riscv32i-unknown-none-elf": RISCV_I,
     "thumbv6m-none-eabi": THUMB,
     "thumbv7m-none-eabi": THUMB,
+    "thumbv7em-none-eabihf": THUMB,
+    "thumbv8m.base-none-eabi": THUMB,
+    "thumbv8m.main-none-eabi": THUMB,
 }
 
 

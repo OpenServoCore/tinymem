@@ -13,7 +13,8 @@ import subprocess
 import sys
 import tempfile
 
-TARGETS = ["riscv32imc-unknown-none-elf", "riscv32i-unknown-none-elf", "thumbv6m-none-eabi", "thumbv7m-none-eabi"]
+TARGETS = ["riscv32imc-unknown-none-elf", "riscv32i-unknown-none-elf", "thumbv6m-none-eabi", "thumbv7m-none-eabi",
+           "thumbv7em-none-eabihf", "thumbv8m.base-none-eabi", "thumbv8m.main-none-eabi"]
 BUILDS = [("byte loop", ""), ("unrolled", "unrolled")]
 PROFILES = ["release", "release-s"]
 
