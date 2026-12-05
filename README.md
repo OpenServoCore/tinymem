@@ -94,7 +94,7 @@ The minimum supported Rust version is 1.64. A release that raises it also raises
 
 ## Contributing
 
-CI runs the formatting check, clippy, the host tests, the tests on Rust 1.64, Miri, the qemu sweep on bare metal, the check of which routines a program links and the size checks on every pull request. The [workflow file](https://github.com/OpenServoCore/tinymem/blob/main/.github/workflows/ci.yml) has the details.
+CI runs the formatting check, clippy, the host tests, the tests on Rust 1.64, Miri and the qemu sweep on bare metal on every pull request. The [workflow file](https://github.com/OpenServoCore/tinymem/blob/main/.github/workflows/ci.yml) has the details.
 
 To run the sweep locally, install `qemu-system-riscv32` and `qemu-system-arm` and the target, then:
 
@@ -103,7 +103,7 @@ cd ci/bare-test
 cargo run --release --target riscv32imc-unknown-none-elf --features unrolled
 ```
 
-The runners are set in `ci/bare-test/.cargo/config.toml`. The Python scripts in `ci/` are run from the repository root. Each one says at the top what it needs. A change that alters the size of a routine updates the table in `ci/size_check.py` and in [docs/sizes.md](https://github.com/OpenServoCore/tinymem/blob/main/docs/sizes.md).
+The runners are set in `ci/bare-test/.cargo/config.toml`. The Python scripts in `ci/` are run from the repository root. Each one says at the top what it needs. A change that alters the size of a routine updates the table in [docs/sizes.md](https://github.com/OpenServoCore/tinymem/blob/main/docs/sizes.md).
 
 ## License
 
