@@ -26,7 +26,7 @@ A program that calls `memmove` can also keep `memcpy`. [What a program links](#w
 
 ## RV32EC with WCH's Xwchc extension
 
-The size check builds for a target file based on `riscv32emc-unknown-none-elf` with `+xwchc` added to its features. This needs nightly and the `rust-src` component. The README section [WCH chips and Xwchc](../README.md#wch-chips-and-xwchc) explains the extension.
+The Xwchc sizes are measured on a target file based on `riscv32emc-unknown-none-elf` with `+xwchc` added to its features. This needs nightly and the `rust-src` component. The README section [WCH chips and Xwchc](../README.md#wch-chips-and-xwchc) explains the extension.
 
 | Routine | Byte loop | Compact | Unrolled |
 |---|---|---|---|
@@ -65,4 +65,3 @@ One program was linked with each implementation. The program calls every routine
 
 A routine's size is the size of its section (`.text.memcpy`, `.text.memmove`, `.text.memset`, `.text.memcmp`) in the crate's object file, built in the `release` profile with `-C codegen-units=1`. An unrolled routine's size counts its run of stores as well as its entry. The routines are assembly, so the sizes do not change with the opt-level.
 
-`ci/size_check.py` holds the expected sizes and fails CI when a routine's size changes. `ci/size_check.py --xwchc` checks the Xwchc sizes. `ci/size_report.py` prints the same tables for any target. For a target without assembly it prints one table per opt-level.

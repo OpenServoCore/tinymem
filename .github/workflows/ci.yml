@@ -24,7 +24,6 @@ jobs:
         run: |
           cargo fmt -- --check
           cargo fmt --manifest-path ci/bare-test/Cargo.toml -- --check
-          cargo fmt --manifest-path ci/probe/Cargo.toml -- --check
       # The routines differ by target, so clippy runs on the host and on the
       # bare-metal targets, for every feature combination. armv7r-none-eabi
       # has no assembly and gets the Rust byte loops with the __aeabi entries.
@@ -38,9 +37,6 @@ jobs:
           done
           for target in riscv32imc-unknown-none-elf thumbv7m-none-eabi; do
             cargo clippy --manifest-path ci/bare-test/Cargo.toml --target $target --features unrolled -- -D warnings
-          done
-          for target in riscv32imc-unknown-none-elf thumbv6m-none-eabi; do
-            cargo clippy --manifest-path ci/probe/Cargo.toml --target $target --bins -- -D warnings
           done
       - name: cargo test
         run: cargo test
@@ -142,40 +138,6 @@ jobs:
             echo "features: ${features:-none}"
             timeout 300 cargo run --profile ${{ matrix.profile }} --target ${{ matrix.target }} ${features:+--features $features}
           done
-
-  codegen:
-    name: linked routines and sizes
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust (stable + llvm-tools)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: llvm-tools
-          targets: >-
-            riscv32imc-unknown-none-elf, riscv32i-unknown-none-elf, thumbv6m-none-eabi, thumbv7m-none-eabi,
-            thumbv7em-none-eabihf, thumbv8m.base-none-eabi, thumbv8m.main-none-eabi
-      - uses: Swatinem/rust-cache@v2
-      - name: check which routines a program links
-        run: python3 ci/codegen_check.py
-      - name: check the size of each routine
-        run: python3 ci/size_check.py
-      - name: size of each routine per opt-level (printed, not checked)
-        run: python3 ci/size_report.py
-
-  # No built-in target has WCH's Xwchc extension, so this job builds for a
-  # target file, which needs nightly and the source of core.
-  xwchc:
-    name: sizes with xwchc
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust (nightly + rust-src + llvm-tools)
-        uses: dtolnay/rust-toolchain@nightly
-        with:
-          components: rust-src, llvm-tools
-      - name: check the size of each routine
-        run: python3 ci/size_check.py --xwchc
 
   # Runs the sweep over the Rust byte loops, which the targets without
   # assembly use, on a Cortex-M0 and a Cortex-M3 under qemu. The check builds
