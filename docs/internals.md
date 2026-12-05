@@ -53,9 +53,9 @@ The Zcb extension gives 2-byte encodings to loads and stores with offsets 0 to 3
 
 The byte-loop `memcpy` on RISC-V copies upwards. That is safe whenever `dst - src`, taken unsigned, is at least `n`, so `memmove` jumps to `memcpy` in that case and copies downwards otherwise.
 
-The unrolled `memcpy` does not copy in address order. `memmove` gives it only regions that do not overlap, where `dst - src` and `src - dst`, taken unsigned, are both at least `n`. Overlapping regions take a byte loop in the direction that reads each byte before it is overwritten.
+The unrolled `memcpy` does not copy in address order. `memmove` gives it only regions that do not overlap. Two regions do not overlap when `dst - src` and `src - dst`, taken unsigned, are both at least `n`. Overlapping regions take a byte loop in the direction that reads each byte before it is overwritten.
 
-On Cortex-M the byte-loop `memmove` has both loops and does not need `memcpy`. The unrolled `memmove` jumps to `__aeabi_memcpy` through an address loaded from a literal, since a Thumb branch to another section reaches only 2 KiB. The literal holds an absolute address, so the unrolled `memmove` is not position independent.
+On Cortex-M the byte-loop `memmove` has both loops and does not need `memcpy`. The unrolled `memmove` jumps to `__aeabi_memcpy` through an address loaded from a literal, because a Thumb branch to another section reaches only 2 KiB. The literal holds an absolute address, so the unrolled `memmove` is not position independent.
 
 ## Sections
 
@@ -64,7 +64,7 @@ Each routine is in its own section. The sections are `.text.memcpy`, `.text.memm
 ## Tests
 
 - `src/tests.rs` runs on the host and under Miri. It tests the Rust byte loops.
-- `ci/bare-test` runs every routine and every `__aeabi_*` entry on bare metal under qemu, for every length from 0 to 140 and every pair of pointer offsets from 0 to 3, with guard bytes on both sides, plus `memmove` over overlapping regions in both directions.
+- `ci/bare-test` runs every routine and every `__aeabi_*` entry on bare metal under qemu. The targets are `riscv32imc-unknown-none-elf` with and without Zcb, `riscv32i-unknown-none-elf`, `thumbv6m-none-eabi` (a Cortex-M0) and `thumbv7m-none-eabi` (a Cortex-M3). It tests every length from 0 to 140 and every pair of pointer offsets from 0 to 3, with guard bytes on both sides. It also tests `memmove` over overlapping regions in both directions.
 - `ci/fallback_check.py` runs the same sweep over the Rust byte loops. It builds `ci/bare-test` for Cortex-M target files whose names do not select the assembly. Building for a target file needs nightly.
 - `ci/codegen_check.py` builds the programs in `ci/probe`. It checks that a program that calls nothing links no routine, that a program that needs only `memset` links only `memset`, and that the `memset` it links is tinymem's and not the one from `compiler_builtins`.
 - `ci/size_check.py` checks the size of each routine on the RISC-V targets and on the `thumbv6m`, `thumbv7m`, `thumbv7em` and `thumbv8m` targets. See [sizes.md](sizes.md).
