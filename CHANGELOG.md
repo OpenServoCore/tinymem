@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 - 2026-12-01
+## 0.1.0 - 2026-12-04
 
 - `memcpy`, `memmove`, `memset`, `memcmp` and `bcmp` for bare-metal targets, one linker section each.
 - Assembly for 32-bit RISC-V (RV32E and RV32I, with or without compressed instructions, with or without Zcb).
