@@ -8,4 +8,4 @@
   `__aeabi_memclr` families share the code of their routine. The entries for 4-byte aligned pointers copy and fill
   by words.
 - Plain Rust byte loops on every other bare-metal target, with the `__aeabi` families on ARM EABI targets.
-- Features `unrolled-memcpy`, `unrolled-memset` and `unrolled`.
+- Features `unrolled-memcpy`, `unrolled-memset`, `unrolled` and `compact`.

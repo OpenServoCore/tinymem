@@ -4,18 +4,18 @@
     .option push
     .option norelax
     .pushsection .text.memmove,"ax",@progbits
-    .p2align 2
+    .p2align .Ltinymem_align
     .globl memmove
     .type memmove,@function
 memmove:
     sub a5, a0, a1
     bltu a5, a2, .Lmemmove_back
     j memcpy
-    .p2align 2
+    .p2align .Ltinymem_align
 .Lmemmove_back:
     add a1, a1, a2
     add a3, a0, a2
-    .p2align 2
+    .p2align .Ltinymem_align
 .Lmemmove_loop:
     addi a1, a1, -1
     addi a3, a3, -1

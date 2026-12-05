@@ -16,6 +16,7 @@ bench = false
 tinymem = { path = "../.." }
 
 [features]
+compact = ["tinymem/compact"]
 unrolled = ["tinymem/unrolled"]
 unrolled-memcpy = ["tinymem/unrolled-memcpy"]
 unrolled-memset = ["tinymem/unrolled-memset"]

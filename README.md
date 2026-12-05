@@ -15,6 +15,7 @@ On a bare-metal target, a Rust program gets these routines from `compiler_builti
 - Assembly for 32-bit RISC-V and Cortex-M, and Rust byte loops on every other bare-metal target.
 - 118 bytes for all the routines on RV32IMC and 136 bytes on Cortex-M in the default build, less than a tenth of what `compiler_builtins` takes.
 - An optional `unrolled` feature trades flash for speed. On a CH32V006 a 16-byte `memcpy` takes 81 cycles, against 195 in the default build.
+- An optional `compact` feature leaves out the alignment padding in the RISC-V byte loops, for the smallest images, such as a bootloader in system flash.
 - Every routine is tested on bare metal under qemu, on RISC-V and Cortex-M cores.
 - tinymem is not meant for large bulk copies. Most routines move one byte at a time.
 
@@ -42,8 +43,9 @@ The routines in `compiler_builtins` are weak symbols, so in a bare-metal build t
 | `unrolled-memcpy` | An unrolled `memcpy`, and the `memmove` that goes with it. | off |
 | `unrolled-memset` | An unrolled `memset`. | off |
 | `unrolled` | Both of the above. | off |
+| `compact` | RISC-V byte loops without the padding that aligns their loops to 4 bytes. | off |
 
-Without features every routine is a byte loop, which is the smallest build. The features change only the targets that have assembly. Every other target always gets the byte loop.
+Without features every routine is a byte loop. The features change only the targets that have assembly. Every other target always gets the byte loop.
 
 ## Using it well
 
@@ -76,6 +78,8 @@ Without Xwchc the routines build for `riscv32emc-unknown-none-elf` with the stan
 Every routine loads and stores single bytes. Thus it works at any alignment and never makes a misaligned word access. A misaligned word access traps on a Cortex-M0. The cost is that long regions are slow. The only exceptions are the ARM EABI entries for 4-byte aligned pointers, such as `__aeabi_memcpy4`. These entries copy and fill by words.
 
 The unrolled `memcpy` and `memset` are several times larger than the byte loops. On RV32IMC the unrolled `memcpy` takes 332 bytes instead of 26. On a CH32V006 it copies 16 bytes in less than half the cycles of the byte loop, ties with it at 2 bytes and is slightly slower at 1 byte. The linker keeps only the routines that a program calls, so only those routines take flash.
+
+On RISC-V the byte loops align their loops to 4 bytes, for speed on a core that runs from flash without an instruction cache. The `compact` feature leaves out that padding. With compressed instructions this makes `memcpy`, `memmove` and `memset` 2 bytes smaller each. `memcmp` and the RV32I builds do not change.
 
 ### Minimum Rust version
 

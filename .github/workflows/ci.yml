@@ -30,7 +30,7 @@ jobs:
       # has no assembly and gets the Rust byte loops with the __aeabi entries.
       - name: cargo clippy
         run: |
-          for features in "" unrolled-memcpy unrolled-memset unrolled; do
+          for features in "" compact unrolled-memcpy unrolled-memset unrolled; do
             cargo clippy --tests ${features:+--features $features} -- -D warnings
             for target in riscv32imc-unknown-none-elf riscv32i-unknown-none-elf thumbv6m-none-eabi thumbv7m-none-eabi armv7r-none-eabi; do
               cargo clippy --target $target ${features:+--features $features} -- -D warnings
@@ -138,7 +138,7 @@ jobs:
       - name: run the sweep
         timeout-minutes: 10
         run: |
-          for features in "" unrolled-memcpy unrolled-memset unrolled; do
+          for features in "" compact unrolled-memcpy unrolled-memset unrolled; do
             echo "features: ${features:-none}"
             timeout 300 cargo run --profile ${{ matrix.profile }} --target ${{ matrix.target }} ${features:+--features $features}
           done

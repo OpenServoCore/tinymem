@@ -20,23 +20,27 @@ import tempfile
 
 from size_report import section_sizes
 
-BUILDS = [("byte loop", ""), ("unrolled", "unrolled")]
+BUILDS = [("byte loop", ""), ("compact", "compact"), ("unrolled", "unrolled")]
 
 # {target: {build: {section: bytes}}}
 RISCV_IC = {
     "byte loop": {"memcpy": 26, "memmove": 38, "memset": 20, "memcmp": 34},
+    "compact": {"memcpy": 24, "memmove": 36, "memset": 18, "memcmp": 34},
     "unrolled": {"memcpy": 332, "memmove": 70, "memset": 202, "memcmp": 34},
 }
 RISCV_I = {
     "byte loop": {"memcpy": 36, "memmove": 44, "memset": 28, "memcmp": 48},
+    "compact": {"memcpy": 36, "memmove": 44, "memset": 28, "memcmp": 48},
     "unrolled": {"memcpy": 364, "memmove": 84, "memset": 228, "memcmp": 48},
 }
 XWCHC = {
     "byte loop": {"memcpy": 22, "memmove": 34, "memset": 18, "memcmp": 30},
+    "compact": {"memcpy": 20, "memmove": 32, "memset": 16, "memcmp": 30},
     "unrolled": {"memcpy": 196, "memmove": 62, "memset": 130, "memcmp": 30},
 }
 THUMB = {
     "byte loop": {"memcpy": 26, "memmove": 38, "memset": 46, "memcmp": 26},
+    "compact": {"memcpy": 26, "memmove": 38, "memset": 46, "memcmp": 26},
     "unrolled": {"memcpy": 180, "memmove": 56, "memset": 132, "memcmp": 26},
 }
 EXPECTED = {

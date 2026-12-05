@@ -2,14 +2,14 @@
     .option push
     .option norelax
     .pushsection .text.memset,"ax",@progbits
-    .p2align 2
+    .p2align .Ltinymem_align
     .globl memset
     .type memset,@function
 memset:
     beqz a2, .Lmemset_ret
     add a2, a2, a0
     mv a3, a0
-    .p2align 2
+    .p2align .Ltinymem_align
 .Lmemset_loop:
     sb a1, 0(a3)
     addi a3, a3, 1
