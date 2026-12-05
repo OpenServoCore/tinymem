@@ -2,14 +2,14 @@
     .option push
     .option norelax
     .pushsection .text.memcpy,"ax",@progbits
-    .p2align 2
+    .p2align .Ltinymem_align
     .globl memcpy
     .type memcpy,@function
 memcpy:
     beqz a2, .Lmemcpy_ret
     add a2, a2, a1
     mv a3, a0
-    .p2align 2
+    .p2align .Ltinymem_align
 .Lmemcpy_loop:
     lbu a4, 0(a1)
     addi a1, a1, 1

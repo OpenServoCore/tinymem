@@ -17,6 +17,7 @@ default = []
 unrolled = ["unrolled-memcpy", "unrolled-memset"]
 unrolled-memcpy = []
 unrolled-memset = []
+compact = []
 
 [profile.release-s]
 inherits = "release"

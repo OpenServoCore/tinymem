@@ -3,7 +3,7 @@
     .option push
     .option norelax
     .pushsection .text.memcmp,"ax",@progbits
-    .p2align 2
+    .p2align .Ltinymem_align
     .globl memcmp
     .type memcmp,@function
     .globl bcmp
@@ -12,7 +12,7 @@ memcmp:
 bcmp:
     beqz a2, .Lmemcmp_eq
     add a2, a2, a0
-    .p2align 2
+    .p2align .Ltinymem_align
 .Lmemcmp_loop:
     lbu a3, 0(a0)
     lbu a4, 0(a1)
@@ -23,7 +23,7 @@ bcmp:
 .Lmemcmp_eq:
     li a0, 0
     ret
-    .p2align 2
+    .p2align .Ltinymem_align
 .Lmemcmp_ne:
     sub a0, a3, a4
     ret

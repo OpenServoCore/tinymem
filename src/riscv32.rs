@@ -20,18 +20,36 @@ macro_rules! unrolled_asm {
     };
 }
 
+// The loop shapes align their entries and loop heads to 4 bytes, for speed on
+// a core that runs from flash without an instruction cache. `compact` drops
+// that padding for images where size matters more.
+macro_rules! loop_asm {
+    ($file:literal) => {
+        #[cfg(not(feature = "compact"))]
+        global_asm!(
+            concat!(".set .Ltinymem_align, 2\n", include_str!($file)),
+            options(raw)
+        );
+        #[cfg(feature = "compact")]
+        global_asm!(
+            concat!(".set .Ltinymem_align, 0\n", include_str!($file)),
+            options(raw)
+        );
+    };
+}
+
 #[cfg(not(feature = "unrolled-memcpy"))]
-global_asm!(include_str!("riscv32/memcpy_loop.s"), options(raw));
+loop_asm!("riscv32/memcpy_loop.s");
 #[cfg(feature = "unrolled-memcpy")]
 unrolled_asm!("riscv32/memcpy_unrolled.s");
 
 #[cfg(not(feature = "unrolled-memset"))]
-global_asm!(include_str!("riscv32/memset_loop.s"), options(raw));
+loop_asm!("riscv32/memset_loop.s");
 #[cfg(feature = "unrolled-memset")]
 unrolled_asm!("riscv32/memset_unrolled.s");
 
 #[cfg(not(feature = "unrolled-memcpy"))]
-global_asm!(include_str!("riscv32/memmove.s"), options(raw));
+loop_asm!("riscv32/memmove.s");
 #[cfg(feature = "unrolled-memcpy")]
 global_asm!(include_str!("riscv32/memmove_unrolled.s"), options(raw));
-global_asm!(include_str!("riscv32/memcmp.s"), options(raw));
+loop_asm!("riscv32/memcmp.s");

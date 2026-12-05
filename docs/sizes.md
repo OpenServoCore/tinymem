@@ -1,6 +1,6 @@
 # Routine sizes
 
-Sizes are in bytes. "Byte loop" is the build with no features. "Unrolled" is the build with the `unrolled` feature.
+Sizes are in bytes. "Byte loop" is the build with no features. "Compact" is the build with the `compact` feature, and "Unrolled" the build with the `unrolled` feature.
 
 `memcmp` and `bcmp` are one routine and are counted once. On Cortex-M a routine's size includes its `__aeabi_*` entries, which share its code.
 
@@ -8,36 +8,36 @@ A program that calls `memmove` can also keep `memcpy`. [What a program links](#w
 
 ## RV32IMC (`riscv32imc-unknown-none-elf`)
 
-| Routine | Byte loop | Unrolled |
-|---|---|---|
-| `memcpy` | 26 | 332 |
-| `memmove` | 38 | 70 |
-| `memset` | 20 | 202 |
-| `memcmp` / `bcmp` | 34 | 34 |
+| Routine | Byte loop | Compact | Unrolled |
+|---|---|---|---|
+| `memcpy` | 26 | 24 | 332 |
+| `memmove` | 38 | 36 | 70 |
+| `memset` | 20 | 18 | 202 |
+| `memcmp` / `bcmp` | 34 | 34 | 34 |
 
 ## RV32I (`riscv32i-unknown-none-elf`)
 
-| Routine | Byte loop | Unrolled |
-|---|---|---|
-| `memcpy` | 36 | 364 |
-| `memmove` | 44 | 84 |
-| `memset` | 28 | 228 |
-| `memcmp` / `bcmp` | 48 | 48 |
+| Routine | Byte loop | Compact | Unrolled |
+|---|---|---|---|
+| `memcpy` | 36 | 36 | 364 |
+| `memmove` | 44 | 44 | 84 |
+| `memset` | 28 | 28 | 228 |
+| `memcmp` / `bcmp` | 48 | 48 | 48 |
 
 ## RV32EC with WCH's Xwchc extension
 
 The size check builds for a target file based on `riscv32emc-unknown-none-elf` with `+xwchc` added to its features. This needs nightly and the `rust-src` component. The README section [WCH chips and Xwchc](../README.md#wch-chips-and-xwchc) explains the extension.
 
-| Routine | Byte loop | Unrolled |
-|---|---|---|
-| `memcpy` | 22 | 196 |
-| `memmove` | 34 | 62 |
-| `memset` | 18 | 130 |
-| `memcmp` / `bcmp` | 30 | 30 |
+| Routine | Byte loop | Compact | Unrolled |
+|---|---|---|---|
+| `memcpy` | 22 | 20 | 196 |
+| `memmove` | 34 | 32 | 62 |
+| `memset` | 18 | 16 | 130 |
+| `memcmp` / `bcmp` | 30 | 30 | 30 |
 
 ## Cortex-M
 
-The size check covers `thumbv6m-none-eabi`, `thumbv7m-none-eabi`, `thumbv7em-none-eabihf`, `thumbv8m.base-none-eabi` and `thumbv8m.main-none-eabi`. All of them assemble the same code to the same sizes.
+The size check covers `thumbv6m-none-eabi`, `thumbv7m-none-eabi`, `thumbv7em-none-eabihf`, `thumbv8m.base-none-eabi` and `thumbv8m.main-none-eabi`. All of them assemble the same code to the same sizes. `compact` changes nothing on Cortex-M.
 
 | Routine | Byte loop | Unrolled |
 |---|---|---|
